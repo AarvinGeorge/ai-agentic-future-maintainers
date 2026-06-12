@@ -9,7 +9,8 @@
 #      the operating manual, the starter template, the backup scripts, and the
 #      maintainers directory. Project folders (space-voyage-tracker etc.) are ignored.
 #   3. Takes the first snapshot and pushes it to github.com/AarvinGeorge/ai-agentic-future-maintainers
-#   4. Installs an hourly background job (launchd) that snapshots + pushes automatically
+#   4. Installs a background job (launchd) that snapshots + pushes every 9 hours,
+#      plus once at every login/startup (so pre-shutdown work is captured at next boot)
 #
 # Safe to re-run: every step checks before acting.
 
@@ -32,6 +33,7 @@ fi
 cat > "$ROOT/.gitignore" <<'EOF'
 /*
 !/.gitignore
+!/README.md
 !/_cowork_operating_manual.md
 !/_starter_template.md
 !/_backup_setup.sh
@@ -70,7 +72,7 @@ echo "==> Pushed. Check github.com/AarvinGeorge/ai-agentic-future-maintainers"
 # 6. Write the hourly snapshot script
 cat > "$SNAP" <<EOF
 #!/bin/bash
-# Hourly backup snapshot. Installed by _backup_setup.sh; runs via launchd.
+# Backup snapshot (fires every 9 hours). Installed by _backup_setup.sh; runs via launchd.
 ROOT="$ROOT"
 LOG="$LOG"
 cd "\$ROOT" || exit 1
@@ -87,7 +89,7 @@ if ! git diff --cached --quiet; then
 fi
 EOF
 chmod +x "$SNAP"
-echo "==> Wrote hourly snapshot script"
+echo "==> Wrote snapshot script (9-hour cadence)"
 
 # 7. Install the hourly launchd job
 mkdir -p "$HOME/Library/LaunchAgents"
@@ -100,13 +102,13 @@ cat > "$PLIST" <<EOF
     <string>/bin/bash</string>
     <string>$SNAP</string>
   </array>
-  <key>StartInterval</key><integer>3600</integer>
-  <key>RunAtLoad</key><false/>
+  <key>StartInterval</key><integer>32400</integer>
+  <key>RunAtLoad</key><true/>
 </dict></plist>
 EOF
 launchctl unload "$PLIST" 2>/dev/null || true
 launchctl load "$PLIST"
-echo "==> Hourly auto-backup installed and running"
+echo "==> Auto-backup installed and running (every 9 hours)"
 echo ""
-echo "ALL DONE. Backups now happen automatically every hour when your Mac is awake."
+echo "ALL DONE. Backups now happen automatically every 9 hours while your Mac is awake."
 echo "To uninstall later: launchctl unload \"$PLIST\" && rm \"$PLIST\""
